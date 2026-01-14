@@ -1,0 +1,43 @@
+services:
+  pihole:
+    container_name: pihole
+    image: pihole/pihole:latest
+    hostname: pihole
+    ports:
+      - "53:53/tcp"
+      - "53:53/udp"
+      - "80:80/tcp"
+    environment:
+      - TZ=Europe/Berlin
+      - WEBPASSWORD=${PIHOLE_PASSWORD}
+      - FTLCONF_dns_upstreams=unbound#53
+      - DNSSEC=false
+      - REV_SERVER=true
+      - REV_SERVER_DOMAIN=local
+      - REV_SERVER_TARGET=192.168.3.1
+      - REV_SERVER_CIDR=192.168.3.0/24
+    volumes:
+      - ./etc-pihole:/etc/pihole
+      - ./etc-dnsmasq.d:/etc/dnsmasq.d
+    networks:
+      - pihole_net
+    restart: unless-stopped
+    depends_on:
+      - unbound
+
+  unbound:
+    container_name: unbound
+    image: klutchell/unbound:latest
+    platform: linux/arm64
+    networks:
+      - pihole_net
+    volumes:
+      - ./unbound-conf:/etc/unbound/unbound.conf.d
+    restart: unless-stopped
+
+networks:
+  pihole_net:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.20.0.0/16
